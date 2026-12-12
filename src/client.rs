@@ -3687,7 +3687,10 @@ impl LoginConfigHandler {
         let password0 = config.password.clone();
         let remember = self.remember;
         let hash = self.hash.clone();
-        if remember && !self.skips_saved_password() {
+        if cfg!(feature = "domune") {
+            // Ephemeral loopback ports are not peer identities. Preserve any existing
+            // entry without storing the current credential or deleting an older one.
+        } else if remember && !self.skips_saved_password() {
             // remember is true: use PeerConfig password or ui login
             // not sync shared password to recent
             if !password.is_empty()
