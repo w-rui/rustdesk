@@ -313,6 +313,17 @@ impl RendezvousMediator {
     }
 
     pub async fn start_all() {
+        if cfg!(feature = "domune") {
+            #[cfg(feature = "domune")]
+            if crate::domune::host_enabled(
+                crate::domune::explicit_host(),
+                config::is_outgoing_only(),
+                option2bool("stop-service", &Config::get_option("stop-service")),
+            ) {
+                direct_server(new_server()).await;
+            }
+            return;
+        }
         crate::test_nat_type();
         if config::is_outgoing_only() {
             loop {
@@ -1399,6 +1410,9 @@ impl RendezvousMediator {
 }
 
 fn get_direct_port() -> i32 {
+    if cfg!(feature = "domune") {
+        return 21118;
+    }
     let mut port = Config::get_option("direct-access-port")
         .parse::<i32>()
         .unwrap_or(0);
@@ -1412,14 +1426,36 @@ async fn direct_server(server: ServerPtr) {
     let mut listener = None;
     let mut port = 0;
     loop {
-        let disabled = !option2bool(
-            OPTION_DIRECT_SERVER,
-            &Config::get_option(OPTION_DIRECT_SERVER),
-        ) || option2bool("stop-service", &Config::get_option("stop-service"));
+        let disabled = !cfg!(feature = "domune")
+            && !option2bool(
+                OPTION_DIRECT_SERVER,
+                &Config::get_option(OPTION_DIRECT_SERVER),
+            )
+            || option2bool("stop-service", &Config::get_option("stop-service"));
+        if cfg!(feature = "domune") && disabled {
+            return;
+        }
         if !disabled && listener.is_none() {
             port = get_direct_port();
-            match hbb_common::tcp::listen_any(port as _).await {
+            #[cfg(feature = "domune")]
+            let bound = hbb_common::tcp::new_listener(crate::domune::ENDPOINT, false).await;
+            #[cfg(not(feature = "domune"))]
+            let bound = hbb_common::tcp::listen_any(port as _).await;
+            match bound {
                 Ok(l) => {
+                    #[cfg(feature = "domune")]
+                    {
+                        use std::io::Write;
+                        if writeln!(
+                            std::io::stdout(),
+                            "DOMUNE_READY {}",
+                            crate::domune::ENDPOINT
+                        )
+                        .is_err()
+                        {
+                            return;
+                        }
+                    }
                     listener = Some(l);
                     log::info!(
                         "Direct server listening on: {:?}",
@@ -1427,6 +1463,10 @@ async fn direct_server(server: ServerPtr) {
                     );
                 }
                 Err(err) => {
+                    if cfg!(feature = "domune") {
+                        log::error!("Managed listener unavailable: {}", err);
+                        return;
+                    }
                     // to-do: pass to ui
                     log::error!(
                         "Failed to start direct server on port: {}, error: {}",

@@ -63,6 +63,12 @@ pub fn core_main() -> Option<CoreMainAction> {
         // return None to terminate the process
         return None;
     }
+    #[cfg(feature = "domune")]
+    if crate::domune::explicit_host() {
+        crate::domune::watch_parent();
+        crate::start_server(true, false);
+        return None;
+    }
     let mut args = Vec::new();
     let mut flutter_args = Vec::new();
     let mut i = 0;
@@ -143,6 +149,24 @@ pub fn core_main() -> Option<CoreMainAction> {
     }
     #[cfg(feature = "flutter")]
     if _is_flutter_invoke_new_connection {
+        #[cfg(feature = "domune")]
+        if args.iter().any(|v| v == "--domune-stdin") {
+            use std::io::Read;
+            let mut secret = Vec::new();
+            if args.len() != 3
+                || args[0] != "--connect"
+                || args[2] != "--domune-stdin"
+                || std::io::stdin()
+                    .take(4097)
+                    .read_to_end(&mut secret)
+                    .is_err()
+                || !crate::domune::install(&args[1], secret)
+            {
+                return None;
+            }
+            // The private pipe belongs to this process. Never forward this launch via URL IPC.
+            return Some(CoreMainAction::StartUi(args[..2].to_vec()));
+        }
         return core_main_invoke_new_connection(std::env::args()).map(CoreMainAction::StartUi);
     }
     let click_setup = cfg!(windows) && args.is_empty() && crate::common::is_setup(&arg_exe);

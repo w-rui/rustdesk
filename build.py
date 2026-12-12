@@ -316,6 +316,8 @@ def linux_packaging_branch():
 
 def get_features(args):
     features = ['inline'] if not args.flutter else []
+    if os.environ.get('DOMUNE_RUSTDESK') == '1':
+        features.append('domune')
     if args.hwcodec:
         features.append('hwcodec')
     if args.vram:

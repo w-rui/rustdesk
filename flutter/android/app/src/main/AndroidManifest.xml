@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     package="com.carriez.flutter_hbb">
 
+    <permission android:name="org.domune.rustdesk.CONNECT_CREDENTIAL" android:protectionLevel="signature" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
@@ -59,6 +60,14 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
         </service>
+
+        <activity android:name=".DomuneCredentialActivity" android:permission="org.domune.rustdesk.CONNECT_CREDENTIAL" android:exported="true" android:excludeFromRecents="true" android:theme="@style/LaunchTheme">
+            <intent-filter>
+                <action android:name="org.domune.rustdesk.CONNECT_CREDENTIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="rustdesk" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".MainActivity"

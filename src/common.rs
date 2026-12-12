@@ -233,6 +233,10 @@ pub fn is_support_relative_mouse_mode_num(ver: i64) -> bool {
 // is server process, with "--server" args
 #[inline]
 pub fn is_server() -> bool {
+    #[cfg(feature = "domune")]
+    if crate::domune::explicit_host() {
+        return true;
+    }
     *IS_SERVER
 }
 

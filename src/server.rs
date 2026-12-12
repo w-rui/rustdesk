@@ -700,6 +700,10 @@ pub async fn start_server(is_server: bool, no_server: bool) {
                                 Err(err) => log::error!("Failed to retry ipc startup: {err}"),
                             }
                         }
+                        #[cfg(feature = "domune")]
+                        if crate::domune::explicit_host() {
+                            std::process::exit(1);
+                        }
                         log::error!("ipc is occupied by another process, try kill it");
                         std::thread::spawn(stop_main_window_process).join().ok();
                     }

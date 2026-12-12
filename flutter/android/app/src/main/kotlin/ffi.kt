@@ -12,6 +12,7 @@ object FFI {
         System.loadLibrary("rustdesk")
     }
 
+    external fun installDomuneCredential(address: String, secret: ByteArray): Boolean
     external fun init(ctx: Context)
     external fun onAppStart(ctx: Context)
     external fun setClipboardManager(clipboardManager: RdClipboardManager)

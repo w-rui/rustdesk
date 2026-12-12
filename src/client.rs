@@ -436,6 +436,10 @@ impl Client {
         if config::is_incoming_only() && !is_switch_sides_back(conn_type, &interface).await {
             bail!("Incoming only mode");
         }
+        #[cfg(feature = "domune")]
+        if !crate::domune::local_endpoint(peer) {
+            bail!("Domune requires a loopback channel");
+        }
         // to-do: remember the port for each peer, so that we can retry easier
         if hbb_common::is_ip_str(peer) {
             return Ok((
@@ -2961,7 +2965,7 @@ impl LoginConfigHandler {
             log::warn!("Failed to initialize login method: {}", login_method);
         }
         let config = self.load_config();
-        self.remember = !config.password.is_empty();
+        self.remember = !cfg!(feature = "domune") && !config.password.is_empty();
         self.config = config;
 
         let conn_token = conn_token
@@ -4697,6 +4701,21 @@ pub async fn handle_hash(
             return false;
         }
     }
+    #[cfg(feature = "domune")]
+    {
+        let mut state = lc.write().unwrap();
+        if state.conn_type == ConnType::DEFAULT_CONN {
+            if let Some(secret) = crate::domune::take(state.get_id()) {
+                let mut hasher = Sha256::new();
+                hasher.update(&secret.0);
+                hasher.update(&hash.salt);
+                state.password = hasher.finalize().to_vec();
+                state.remember = false;
+                state.shared_password = None;
+                state.password_source = Default::default();
+            }
+        }
+    }
     // last password
     let mut password = lc.read().unwrap().password.clone();
     // preset password
@@ -4724,18 +4743,18 @@ pub async fn handle_hash(
         }
     }
     // peer config password
-    if password.is_empty() {
+    if !cfg!(feature = "domune") && password.is_empty() {
         password = lc.read().unwrap().config.password.clone();
         if !password.is_empty() {
             lc.write().unwrap().password_source = Default::default();
         }
     }
     // personal ab password
-    if password.is_empty() {
+    if !cfg!(feature = "domune") && password.is_empty() {
         try_get_password_from_personal_ab(lc.clone(), &mut password);
     }
 
-    if password.is_empty() {
+    if !cfg!(feature = "domune") && password.is_empty() {
         let p = crate::ui_interface::get_builtin_option(keys::OPTION_DEFAULT_CONNECT_PASSWORD);
         if !p.is_empty() {
             let mut hasher = Sha256::new();

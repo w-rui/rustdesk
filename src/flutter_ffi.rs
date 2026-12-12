@@ -3076,6 +3076,28 @@ pub mod server_side {
 
     use crate::start_server;
 
+    #[cfg(feature = "domune")]
+    #[no_mangle]
+    pub extern "system" fn Java_ffi_FFI_installDomuneCredential(
+        mut env: JNIEnv,
+        _class: JClass,
+        address: JString,
+        secret: jni::objects::JByteArray,
+    ) -> jboolean {
+        let Ok(address) = env.get_string(&address) else {
+            return 0;
+        };
+        let address: String = address.into();
+        let Ok(secret) = env.convert_byte_array(&secret) else {
+            return 0;
+        };
+        if crate::domune::install(&address, secret) {
+            1
+        } else {
+            0
+        }
+    }
+
     #[no_mangle]
     pub unsafe extern "system" fn Java_ffi_FFI_startServer(
         env: JNIEnv,

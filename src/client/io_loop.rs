@@ -1526,7 +1526,14 @@ impl<T: InvokeUiSession> Remote<T> {
         }
         let lc = self.handler.lc.read().unwrap();
         if lc.version >= hbb_common::get_version_number("1.2.4")
-            && lc.get_toggle_option("privacy-mode")
+            && (lc.get_toggle_option("privacy-mode")
+                || (cfg!(feature = "domune")
+                    && lc
+                        .get_id()
+                        .parse::<std::net::SocketAddr>()
+                        .is_ok_and(|addr| {
+                            addr.ip() == std::net::Ipv4Addr::LOCALHOST && addr.port() != 0
+                        })))
         {
             let impl_key = lc.get_option("privacy-mode-impl-key");
             if impl_key == crate::privacy_mode::PRIVACY_MODE_IMPL_WIN_VIRTUAL_DISPLAY
